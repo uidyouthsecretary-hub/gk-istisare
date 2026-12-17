@@ -641,15 +641,15 @@ function subscribe(){
   },()=>{$("banner").textContent="Veriler okunamadı. İnternet bağlantınızı veya erişim izninizi kontrol edin."}));
  }
 }
-const loginHtml=`<p>Bu sayfa yalnızca heyet üyelerine açıktır.</p><button class="add" id="g-login" style="width:100%">Google ile giriş yap</button>
-<p style="text-align:center;color:var(--mut);font-size:13px;margin:12px 0 4px">veya herhangi bir e-posta adresiyle</p>
-<form id="g-form"><label class="f"><span>E-posta</span><input type="email" id="g-mail" required autocomplete="email" placeholder="ornek@alanadi.de"></label><button class="add dk" style="width:100%">Giriş bağlantısı gönder</button></form><p id="g-msg" style="font-size:14px;color:var(--mut)"></p>`;
+const loginHtml=`<p>Bu sayfa yalnızca heyet üyelerine açıktır. Kayıtlı e-posta adresiniz ve ortak şifreyle giriş yapın.</p>
+<form id="g-form"><label class="f"><span>E-posta</span><input type="email" id="g-mail" required autocomplete="username" placeholder="ad.soyad@u-id.org"></label>
+<label class="f"><span>Şifre</span><input type="password" id="g-pw" required autocomplete="current-password"></label>
+<button class="add" style="width:100%">Giriş yap</button></form><p id="g-msg" style="font-size:14px;color:var(--mut)"></p>`;
 document.addEventListener("submit",async e=>{
  if(e.target.id!=="g-form")return;e.preventDefault();
- const em=$("g-mail").value.trim();$("g-msg").textContent="Gönderiliyor…";
- try{await auth.sendSignInLinkToEmail(em,{url:location.origin+location.pathname,handleCodeInApp:true});ls.set("gk-mail",em);
-  $("g-msg").textContent="Bağlantı gönderildi. E-postanızı açın ve bağlantıya tıklayın (spam klasörüne de bakın)."}
- catch(err){$("g-msg").textContent="Gönderilemedi: "+err.message}
+ const em=$("g-mail").value.trim(),pw=$("g-pw").value;$("g-msg").textContent="Giriş yapılıyor…";
+ try{await auth.signInWithEmailAndPassword(em,pw)}
+ catch(err){const c=err.code||"";$("g-msg").textContent=/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?"E-posta veya şifre hatalı.":/too-many/.test(c)?"Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin.":"Giriş yapılamadı: "+err.message;$("g-pw").value=""}
 });
 async function enter(u){
  let snap;
@@ -676,15 +676,7 @@ $("me").addEventListener("change",()=>ls.set("gk-me-set","1"));
  if(!window.firebase){gate("<p>Firebase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.</p>");return}
  if(!C||!C.apiKey||/BURAYA/.test(C.apiKey)){gate("<p><b>Kurulum eksik:</b> config.js dosyasına Firebase proje bilgilerinizi yapıştırın.</p>");return}
  firebase.initializeApp(C);auth=firebase.auth();fs=firebase.firestore();
- let linkWait=false;
- if(auth.isSignInWithEmailLink(location.href)){linkWait=true;
-  let em=ls.get("gk-mail","");
-  const fin=async m=>{try{await auth.signInWithEmailLink(m,location.href);history.replaceState(null,"",location.pathname)}catch(err){linkWait=false;gate(`<p>Giriş bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.</p><button class="add dk" id="g-out" style="width:100%">Geri dön</button>`)}};
-  if(em)fin(em);
-  else{gate(`<p>Girişi tamamlamak için bağlantının gönderildiği e-posta adresini yazın.</p><form id="g-fin"><label class="f"><span>E-posta</span><input type="email" id="g-fm" required></label><button class="add" style="width:100%">Girişi tamamla</button></form>`);
-   document.addEventListener("submit",e=>{if(e.target.id==="g-fin"){e.preventDefault();fin($("g-fm").value.trim())}})}
- }
- auth.onAuthStateChanged(u=>{if(!u){if(linkWait&&!$("g-fm"))return;if(!linkWait)gate(loginHtml);return}linkWait=false;gate("<p>Giriş yapılıyor…</p>");enter(u)});
+ auth.onAuthStateChanged(u=>{if(!u){gate(loginHtml);return}gate("<p>Giriş yapılıyor…</p>");enter(u)});
 })();
 }
 </script>
