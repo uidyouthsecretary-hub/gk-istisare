@@ -301,7 +301,9 @@ details.more>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--t
 <script src="config.js"></script>
 <script>
 {
-let YK=[],KYK=[],HEY=[];
+const YK=[["Abdullah Erkuş","Başkan"],["Ebrar Sultan Okumuş","Sekreterya"],["Ebubekir Kaya","Teşkilatlanma"],["Gizem Kocaöz","Ar-Ge ve Eğitim"],["Fatih Sevim","Bilgi ve İletişim Tek."],["Seda Aydın","Halkla İlişkiler"],["Hasan Eren Aksoy","Hukuki İşler"],["Hatice Tül Kübra Kara","Kültür ve Sanat"],["Ahmet Demirci","Siyasi İşler"],["Sefa Aysel","STK'larla İlişkiler"],["Sodabeh Rahimi","Tanıtım ve Medya"],["Bekir Osman Mert","Üniversiteliler Birimi"],["Hilal Yenilmez","Bağımlılık Komisyonu"],["Oğuzhan Dural","Orta Öğretim Komisyonu"]];
+const KYK=["Baki Kandemir","Batuhan Türan","Büşra Baş","Ebubekir İkincişahin","Emir Güler","Enes Saka","Eslem Nur Çetin","Esranur Zinkal","Hatice Koç","Haydar Kendir","Mecid Azam Kaya","Merve Şahin","Mustafa Ekrem Topal","Münevver Eda Eroğlu","Nisanur Amil","Nurcan Kanal","Nursina Aybüke Elgün","Orkun Osman Bektaş","Sedra Ows","Selim Karakuş","Sema Aydın","Sema Oğuz","Taha Yasin Yegin","Yusuf Çalkam"];
+const HEY=[["Abdullah Erkuş","Abdullah","Başkan"],["Ebrar Sultan Okumuş","Ebrar","Sekreter"],["Ebubekir Kaya","Ebubekir","Teşkilatlanma"]];
 
 
 const ST=["Başlanmadı","Devam ediyor","Beklemede","Tamamlandı"];
@@ -624,12 +626,10 @@ async function remove(kind,id){
 const gate=html=>{$("gate").hidden=false;$("gate-b").innerHTML=html};
 const clean=o=>JSON.parse(JSON.stringify(o));
 let fs=null,auth=null,subs=[];
-function applyPeople(d,u){
- YK=d.yk||[];KYK=d.kyk||[];const em=lc(u.email);
- const mine=(d.hey||[]).find(h=>lc(h[3])===em);
- HEY=(d.hey||[]).map(h=>[h[0],h[1],h[2]]);
+function pickMe(u){
+ const em=lc(u.email),mine=HEY.find(x=>em.startsWith(lc(x[1])));
  if(mine&&!ls.get("gk-me-set",""))me=mine[0];
- if(!HEY.some(h=>h[0]===me))me=mine?mine[0]:(HEY[0]||[""])[0];
+ if(!HEY.some(x=>x[0]===me))me=mine?mine[0]:HEY[0][0];
 }
 function subscribe(){
  subs.forEach(f=>f());subs=[];
@@ -638,7 +638,7 @@ function subscribe(){
    D[k]=s.docs.map(d=>({...d.data(),id:d.id}));
    $("banner").textContent="Ortak kayıt · üçünüz aynı listeyi görürsünüz, değişiklikler anında yansır.";
    if($("ov").hidden)render();else{drawAgenda();$("c-todo").textContent=vT().filter(t=>t.status!==3).length}
-  },()=>{$("banner").textContent="Veriler okunamadı. İnternet bağlantınızı veya erişim izninizi kontrol edin."}));
+  },err=>{if(/permission/i.test(err.code||err.message||"")){subs.forEach(f=>f());subs=[];db=null;gate(`<p><b>${esc(auth.currentUser&&auth.currentUser.email)}</b> hesabının bu sayfaya erişim izni yok.</p><button class="add dk" id="g-out" style="width:100%">Çıkış yap</button>`)}else $("banner").textContent="Veriler okunamadı. İnternet bağlantınızı kontrol edin."}));
  }
 }
 const loginHtml=`<p>Bu sayfa yalnızca heyet üyelerine açıktır. Kayıtlı e-posta adresiniz ve ortak şifreyle giriş yapın.</p>
@@ -651,24 +651,12 @@ document.addEventListener("submit",async e=>{
  try{await auth.signInWithEmailAndPassword(em,pw)}
  catch(err){const c=err.code||"";$("g-msg").textContent=/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?"E-posta veya şifre hatalı.":/too-many/.test(c)?"Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin.":"Giriş yapılamadı: "+err.message;$("g-pw").value=""}
 });
-async function enter(u){
- let snap;
- try{snap=await fs.doc("config/people").get()}
- catch(e){gate(`<p><b>${esc(u.email)}</b> hesabının bu sayfaya erişim izni yok.</p><p>Heyette kayıtlı e-posta adresinizle giriş yapın.</p><button class="add dk" id="g-out" style="width:100%">Başka hesapla gir</button>`);return}
- if(!snap.exists){gate(`<p><b>İlk kurulum:</b> kişi listesi henüz yüklenmemiş. Size verilen <b>kisiler.json</b> dosyasını seçin. Bu bir kereye mahsus yapılır.</p><input type="file" id="g-file" accept=".json,application/json" style="width:100%;margin:8px 0"><p id="g-msg" style="font-size:14px;color:var(--mut)"></p>`);return}
- applyPeople(snap.data(),u);
- $("gate").hidden=true;db=fs;drawMe();render();subscribe();
+function enter(u){
+ pickMe(u);$("gate").hidden=true;db=fs;drawMe();render();subscribe();
 }
 document.addEventListener("click",async e=>{
  if(e.target.id==="g-login"){const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(err){if(/popup/.test(err.code||""))auth.signInWithRedirect(p);else $("gate-b").insertAdjacentHTML("beforeend",`<p style="color:var(--red)">Giriş yapılamadı: ${esc(err.message)}</p>`)}}
  if(e.target.id==="g-out"||e.target.id==="logout"){subs.forEach(f=>f());subs=[];db=null;await auth.signOut()}
-});
-document.addEventListener("change",async e=>{
- if(e.target.id!=="g-file")return;const f=e.target.files[0];if(!f)return;
- try{const d=JSON.parse(await f.text());
-  if(!Array.isArray(d.yk)||!Array.isArray(d.kyk)||!Array.isArray(d.hey))throw new Error("Dosya biçimi tanınmadı.");
-  $("g-msg").textContent="Yükleniyor…";await fs.doc("config/people").set(clean(d));enter(auth.currentUser);
- }catch(err){$("g-msg").textContent="Yüklenemedi: "+err.message}
 });
 $("me").addEventListener("change",()=>ls.set("gk-me-set","1"));
 (()=>{
